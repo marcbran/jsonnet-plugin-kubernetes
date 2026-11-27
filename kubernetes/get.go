@@ -106,9 +106,12 @@ func optionalString(options map[string]any, name string) (string, error) {
 }
 
 func runFetch(ctx context.Context, watch *watchCache, fi FetchInput, neat bool) (any, error) {
-	gvr, namespace, name, err := parsePath(fi.Path)
+	gvr, namespace, name, subresource, err := parsePath(fi.Path)
 	if err != nil {
 		return nil, apierrors.NewBadRequest(err.Error())
+	}
+	if subresource != "" {
+		return nil, apierrors.NewBadRequest(fmt.Sprintf("subresource paths cannot be read: %q", fi.Path))
 	}
 
 	if name != "" {

@@ -95,8 +95,8 @@ func (c *watchCache) InvocationKey(funcName string, args []any) jpoetwatch.Invoc
 	}
 	ctxName, _ := args[0].(string)
 	path, _ := args[1].(string)
-	gvr, namespace, name, err := parsePath(path)
-	if err != nil {
+	gvr, namespace, name, subresource, err := parsePath(path)
+	if err != nil || subresource != "" {
 		return jpoetwatch.InvocationKey("kubernetes://invalid/" + path)
 	}
 	key := informerKey{context: ctxName, gvr: gvr, namespace: namespace, name: name}
