@@ -4,6 +4,7 @@ package tests
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -74,6 +75,21 @@ func (s *Stage) the_jsonnet_is_watched(snippet string) *Stage {
 		return s
 	}
 	s.record(initial.Output, initial.Err)
+	return s
+}
+
+func (s *Stage) the_action_is_executed(name string, data string) *Stage {
+	var parsed map[string]any
+	require.NoError(s.t, json.Unmarshal([]byte(data), &parsed))
+	ctx, cancel := context.WithTimeout(context.Background(), evaluationTimeout)
+	defer cancel()
+	out, err := s.facade.Action(ctx, name, parsed)
+	s.record(out, err)
+	return s
+}
+
+func (s *Stage) the_error_contains(expected string) *Stage {
+	require.Contains(s.t, s.LastError, expected)
 	return s
 }
 

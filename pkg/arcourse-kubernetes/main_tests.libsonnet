@@ -56,9 +56,92 @@ local applyTargetChain(apply) = [apply.target.id, apply.target.target.id, apply.
   output(input):: input(),
   tests: [
     {
-      name: 'exports the graph and the core, apps and networking.k8s.io node lists',
+      name: 'exports the action mixins, the graph and the core, apps and networking.k8s.io node lists',
       input:: function() std.objectFields(arcourseKubernetes),
-      expected: ['apps', 'core', 'graph', 'networking.k8s.io'],
+      expected: ['action', 'apps', 'core', 'graph', 'networking.k8s.io'],
+    },
+    {
+      name: 'scale patches the scale subresource with a merge patch and redirects',
+      input:: function()
+        local node = arcourseKubernetes.action.scale.node {
+          context: 'test',
+          namespace: 'default',
+          resourcePath:: '/apis/apps/v1/namespaces/default/deployments/web',
+          label:: 'deployments/web',
+          redirectTo:: 'pods',
+          _params: { replicas: 3 },
+        };
+        { action: node._action, summary: node._summary },
+      expected: {
+        action: {
+          plugin: 'kubernetes',
+          name: 'patch',
+          data: {
+            ctx: 'test',
+            path: '/apis/apps/v1/namespaces/default/deployments/web/scale',
+            type: 'merge',
+            patch: { spec: { replicas: 3 } },
+          },
+          redirect: 'pods',
+        },
+        summary: 'Scale deployments/web in default to 3 replicas',
+      },
+    },
+    {
+      name: 'scale without replicas reports the missing param and keeps a summary',
+      input:: function()
+        local node = arcourseKubernetes.action.scale.node {
+          context: 'test',
+          namespace: 'default',
+          resourcePath:: '/apis/apps/v1/namespaces/default/deployments/web',
+          label:: 'deployments/web',
+        };
+        { action: node._action, summary: node._summary },
+      expected: {
+        action: { issues: [{ param: 'replicas', message: 'is required' }] },
+        summary: 'Scale deployments/web in default',
+      },
+    },
+    {
+      name: 'scale rejects replicas that are not a whole number of at least 0',
+      input:: function()
+        [
+          (arcourseKubernetes.action.scale.node {
+             context: 'test',
+             resourcePath:: '/apis/apps/v1/namespaces/default/deployments/web',
+             label:: 'deployments/web',
+             _params: { replicas: replicas },
+           })._action
+          for replicas in [-1, 1.5]
+        ],
+      expected: [
+        { issues: [{ param: 'replicas', message: 'must be a whole number of at least 0' }] },
+        { issues: [{ param: 'replicas', message: 'must be a whole number of at least 0' }] },
+      ],
+    },
+    {
+      name: 'restart sets the restartedAt annotation with a strategic patch on the resource',
+      input:: function()
+        local node = arcourseKubernetes.action.restart.node {
+          context: 'test',
+          namespace: 'default',
+          resourcePath:: '/apis/apps/v1/namespaces/default/deployments/web',
+          label:: 'deployments/web',
+        };
+        {
+          path: node._action.data.path,
+          type: node._action.data.type,
+          annotations: std.objectFields(node._action.data.patch.spec.template.metadata.annotations),
+          redirect: std.objectHas(node._action, 'redirect'),
+          summary: node._summary,
+        },
+      expected: {
+        path: '/apis/apps/v1/namespaces/default/deployments/web',
+        type: 'strategic',
+        annotations: ['kubectl.kubernetes.io/restartedAt'],
+        redirect: false,
+        summary: 'Restart deployments/web in default',
+      },
     },
     {
       name: 'the core pod table node orders columns like kubectl and computes ready and restarts',

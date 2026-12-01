@@ -5,6 +5,7 @@ package tests
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -24,6 +25,14 @@ type fakeCluster struct {
 	mu          sync.Mutex
 	collections map[string][]map[string]any
 	forbidden   map[string]bool
+	received    []receivedRequest
+}
+
+type receivedRequest struct {
+	method      string
+	path        string
+	contentType string
+	body        string
 }
 
 func (s *Stage) a_cluster(contextName string) *Stage {
@@ -80,6 +89,10 @@ func (s *Stage) writeKubeconfig() {
 }
 
 func (c *fakeCluster) serve(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		c.serveWrite(w, r)
+		return
+	}
 	c.mu.Lock()
 	forbidden := c.forbidden[r.URL.Path]
 	objects, found := c.collections[r.URL.Path]
@@ -111,6 +124,74 @@ func (c *fakeCluster) serve(w http.ResponseWriter, r *http.Request) {
 		"metadata":   map[string]any{"resourceVersion": "1"},
 		"items":      objects,
 	})
+}
+
+func (c *fakeCluster) serveWrite(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	c.mu.Lock()
+	c.received = append(c.received, receivedRequest{
+		method:      r.Method,
+		path:        r.URL.Path,
+		contentType: r.Header.Get("Content-Type"),
+		body:        string(body),
+	})
+	c.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method == http.MethodDelete {
+		_ = json.NewEncoder(w).Encode(map[string]any{"apiVersion": "v1", "kind": "Status", "status": "Success"})
+		return
+	}
+	if r.Method == http.MethodPost {
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write(body)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"apiVersion": "autoscaling/v1", "kind": "Scale", "metadata": map[string]any{"name": path.Base(path.Dir(r.URL.Path))}})
+}
+
+func (s *Stage) the_cluster_received(method string, requestPath string) *Stage {
+	c := s.currentCluster()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	require.NotEmpty(s.t, c.received, "the cluster received no write request")
+	last := c.received[len(c.received)-1]
+	require.Equal(s.t, method, last.method)
+	require.Equal(s.t, requestPath, last.path)
+	return s
+}
+
+func (s *Stage) the_received_content_type_is(expected string) *Stage {
+	c := s.currentCluster()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	require.NotEmpty(s.t, c.received, "the cluster received no write request")
+	require.Equal(s.t, expected, c.received[len(c.received)-1].contentType)
+	return s
+}
+
+func (s *Stage) the_received_body_contains(field string, expected string) *Stage {
+	c := s.currentCluster()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	require.NotEmpty(s.t, c.received, "the cluster received no write request")
+	var doc map[string]any
+	require.NoError(s.t, json.Unmarshal([]byte(c.received[len(c.received)-1].body), &doc))
+	var value any = doc
+	for _, key := range strings.Split(field, ".") {
+		object, ok := value.(map[string]any)
+		require.True(s.t, ok, "%s is not an object in %v", key, doc)
+		value = object[key]
+	}
+	require.Equal(s.t, expected, fmt.Sprint(value))
+	return s
+}
+
+func (s *Stage) the_cluster_received_nothing() *Stage {
+	c := s.currentCluster()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	require.Empty(s.t, c.received)
+	return s
 }
 
 func (c *fakeCluster) serveWatch(w http.ResponseWriter, r *http.Request, objects []map[string]any) {

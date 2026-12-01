@@ -56,6 +56,7 @@ func Plugin(opts ...Option) *jpoet.Plugin {
 		),
 		jpoet.WithWatchSource(wc),
 		jpoet.WithCloser(wc),
+		jpoet.WithAction("create", Create(clients)),
 		jpoet.WithAction("patch", Patch(clients)),
 		jpoet.WithAction("delete", Delete(clients)),
 		jpoet.WithAction("exec", ExecAction(clients)),

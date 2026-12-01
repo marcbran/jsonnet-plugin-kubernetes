@@ -15,6 +15,9 @@ p.pkg({
 }, |||
   Arcourse graph for browsing Kubernetes resources.
 |||, {
+  action: p.desc(|||
+    Action node mixins: a patch base with required params and validation issues, plus restart and scale.
+  |||),
   graph: p.desc(|||
     Generates list and detail nodes for the resources of the configured contexts.
   |||),

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/marcbran/jpoet/pkg/jpoet"
 	"github.com/marcbran/jpoet/pkg/watch"
@@ -16,6 +17,7 @@ type Result = watch.Result
 
 type Facade interface {
 	Evaluate(ctx context.Context, snippet string) (string, error)
+	Action(ctx context.Context, name string, data map[string]any) (string, error)
 	Watch(ctx context.Context, snippet string) (Result, <-chan Result, func(), error)
 	Close() error
 }
@@ -44,6 +46,14 @@ func (f *JpoetFacade) Evaluate(ctx context.Context, snippet string) (string, err
 		jpoet.EvalWriterOutput(&out),
 	)
 	return out.String(), err
+}
+
+func (f *JpoetFacade) Action(ctx context.Context, name string, data map[string]any) (string, error) {
+	action, ok := f.plugin.Action(name)
+	if !ok {
+		return "", fmt.Errorf("unknown action %q", name)
+	}
+	return action(ctx, data)
 }
 
 func (f *JpoetFacade) Watch(ctx context.Context, snippet string) (Result, <-chan Result, func(), error) {
