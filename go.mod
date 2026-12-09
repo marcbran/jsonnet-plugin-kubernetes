@@ -10,7 +10,7 @@ require (
 	golang.org/x/oauth2 v0.38.0
 	k8s.io/apimachinery v0.37.3
 	k8s.io/client-go v0.37.3
-	k8s.io/streaming v0.37.3
+	k8s.io/streaming v0.37.4
 )
 
 require (
