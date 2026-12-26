@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/marcbran/jsonnet-plugin-kubernetes/compare/v0.12.0...v0.13.0) (2026-12-10)
+
+
+### Features
+
+* action groundwork ([#81](https://github.com/marcbran/jsonnet-plugin-kubernetes/issues/81)) ([0a9d704](https://github.com/marcbran/jsonnet-plugin-kubernetes/commit/0a9d704d9518da67a0e01f3d8c1198df3b0f5547))
+
 ## [0.12.0](https://github.com/marcbran/jsonnet-plugin-kubernetes/compare/v0.11.0...v0.12.0) (2026-11-19)
 
 
